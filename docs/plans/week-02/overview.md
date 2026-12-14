@@ -21,7 +21,7 @@
 
 ---
 
-## 2. Phân chia công việc giữa 2 máy (Chống lệch Schema)
+## 2. Phân chia công việc giữa hai thành viên
 
 - **Thư mục code:** Thành viên 1 phụ trách `scripts/`; Thành viên 2 phụ trách `src/` và `tests/`.
 - **Quy ước AWS:** Do hai thành viên dùng 2 tài khoản AWS Learner Lab riêng trong Tuần 2, Thành viên 1 tạo bảng và nạp 10.000 items trước rồi push `scripts/` lên GitHub; Thành viên 2 `git pull` về và chạy lại `scripts/create_table.py` + `scripts/seed_data.py` để dựng bản sao dữ liệu test độc lập trên tài khoản mình.
