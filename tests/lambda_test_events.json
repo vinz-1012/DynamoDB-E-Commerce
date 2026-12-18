@@ -1,0 +1,278 @@
+{
+  "_comment": "Copy tung object ben trong moi muc (customer_handler / product_handler / order_handler) dan vao tab Test cua AWS Lambda Console (Event JSON).",
+  "customer_handler": {
+    "AP-01_get_customer_by_id": {
+      "version": "2.0",
+      "routeKey": "GET /customers/{customer_id}",
+      "rawPath": "/customers/C0001",
+      "pathParameters": {
+        "customer_id": "C0001"
+      },
+      "requestContext": {
+        "http": {
+          "method": "GET",
+          "path": "/customers/C0001"
+        }
+      }
+    },
+    "AP-08_get_customer_by_email": {
+      "version": "2.0",
+      "routeKey": "GET /customers",
+      "rawPath": "/customers",
+      "queryStringParameters": {
+        "email": "customer0001@example.com"
+      },
+      "requestContext": {
+        "http": {
+          "method": "GET",
+          "path": "/customers"
+        }
+      }
+    },
+    "AP-02_get_customer_orders": {
+      "version": "2.0",
+      "routeKey": "GET /customers/{customer_id}/orders",
+      "rawPath": "/customers/C0001/orders",
+      "pathParameters": {
+        "customer_id": "C0001"
+      },
+      "queryStringParameters": {
+        "limit": "10"
+      },
+      "requestContext": {
+        "http": {
+          "method": "GET",
+          "path": "/customers/C0001/orders"
+        }
+      }
+    },
+    "create_customer": {
+      "version": "2.0",
+      "routeKey": "POST /customers",
+      "rawPath": "/customers",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": "{\"customer_id\": \"C9901\", \"full_name\": \"Nguyen Hoang Minh\", \"email\": \"minh.c9901@example.com\", \"phone\": \"0909123456\", \"address\": \"123 Le Loi, Quan 1, TP.HCM\"}",
+      "isBase64Encoded": false,
+      "requestContext": {
+        "http": {
+          "method": "POST",
+          "path": "/customers"
+        }
+      }
+    },
+    "update_customer": {
+      "version": "2.0",
+      "routeKey": "PATCH /customers/{customer_id}",
+      "rawPath": "/customers/C9901",
+      "pathParameters": {
+        "customer_id": "C9901"
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": "{\"phone\": \"0912345678\", \"address\": \"456 Nguyen Hue, Quan 1, TP.HCM\"}",
+      "isBase64Encoded": false,
+      "requestContext": {
+        "http": {
+          "method": "PATCH",
+          "path": "/customers/C9901"
+        }
+      }
+    }
+  },
+  "product_handler": {
+    "AP-05_get_product_by_id": {
+      "version": "2.0",
+      "routeKey": "GET /products/{product_id}",
+      "rawPath": "/products/P0001",
+      "pathParameters": {
+        "product_id": "P0001"
+      },
+      "requestContext": {
+        "http": {
+          "method": "GET",
+          "path": "/products/P0001"
+        }
+      }
+    },
+    "AP-06_get_products_by_category": {
+      "version": "2.0",
+      "routeKey": "GET /products",
+      "rawPath": "/products",
+      "queryStringParameters": {
+        "category_id": "CAT01",
+        "limit": "10"
+      },
+      "requestContext": {
+        "http": {
+          "method": "GET",
+          "path": "/products"
+        }
+      }
+    },
+    "AP-09_get_latest_products": {
+      "version": "2.0",
+      "routeKey": "GET /products",
+      "rawPath": "/products",
+      "queryStringParameters": {
+        "limit": "20"
+      },
+      "requestContext": {
+        "http": {
+          "method": "GET",
+          "path": "/products"
+        }
+      }
+    },
+    "create_product": {
+      "version": "2.0",
+      "routeKey": "POST /products",
+      "rawPath": "/products",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": "{\"product_id\": \"P9901\", \"category_id\": \"CAT02\", \"product_name\": \"Keychron K2 Pro Mechanical\", \"description\": \"Ban phim co khong day hot-swap\", \"price\": \"2450000\", \"stock_quantity\": 50}",
+      "isBase64Encoded": false,
+      "requestContext": {
+        "http": {
+          "method": "POST",
+          "path": "/products"
+        }
+      }
+    },
+    "update_product": {
+      "version": "2.0",
+      "routeKey": "PATCH /products/{product_id}",
+      "rawPath": "/products/P9901",
+      "pathParameters": {
+        "product_id": "P9901"
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": "{\"price\": \"2390000\", \"stock_quantity\": 45}",
+      "isBase64Encoded": false,
+      "requestContext": {
+        "http": {
+          "method": "PATCH",
+          "path": "/products/P9901"
+        }
+      }
+    }
+  },
+  "order_handler": {
+    "AP-03_AP-04_get_order_detail_and_items": {
+      "version": "2.0",
+      "routeKey": "GET /orders/{order_id}",
+      "rawPath": "/orders/O00001",
+      "pathParameters": {
+        "order_id": "O00001"
+      },
+      "requestContext": {
+        "http": {
+          "method": "GET",
+          "path": "/orders/O00001"
+        }
+      }
+    },
+    "AP-04_get_order_items_only": {
+      "version": "2.0",
+      "routeKey": "GET /orders/{order_id}/items",
+      "rawPath": "/orders/O00001/items",
+      "pathParameters": {
+        "order_id": "O00001"
+      },
+      "requestContext": {
+        "http": {
+          "method": "GET",
+          "path": "/orders/O00001/items"
+        }
+      }
+    },
+    "AP-07_get_orders_by_status": {
+      "version": "2.0",
+      "routeKey": "GET /orders",
+      "rawPath": "/orders",
+      "queryStringParameters": {
+        "status": "PENDING",
+        "limit": "10"
+      },
+      "requestContext": {
+        "http": {
+          "method": "GET",
+          "path": "/orders"
+        }
+      }
+    },
+    "AP-10_get_orders_by_status_and_date": {
+      "version": "2.0",
+      "routeKey": "GET /orders",
+      "rawPath": "/orders",
+      "queryStringParameters": {
+        "status": "COMPLETED",
+        "start_date": "2026-10-01T00:00:00Z",
+        "end_date": "2026-10-31T23:59:59Z",
+        "limit": "10"
+      },
+      "requestContext": {
+        "http": {
+          "method": "GET",
+          "path": "/orders"
+        }
+      }
+    },
+    "AP-02_get_orders_by_customer_query": {
+      "version": "2.0",
+      "routeKey": "GET /orders",
+      "rawPath": "/orders",
+      "queryStringParameters": {
+        "customer_id": "C0001",
+        "limit": "10"
+      },
+      "requestContext": {
+        "http": {
+          "method": "GET",
+          "path": "/orders"
+        }
+      }
+    },
+    "create_order_transact_write": {
+      "version": "2.0",
+      "routeKey": "POST /orders",
+      "rawPath": "/orders",
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": "{\"order_id\": \"O99001\", \"customer_id\": \"C0001\", \"shipping_address\": \"123 Le Loi, Quan 1, TP.HCM\", \"items\": [{\"product_id\": \"P0001\", \"quantity\": 1}, {\"product_id\": \"P0002\", \"quantity\": 2}]}",
+      "isBase64Encoded": false,
+      "requestContext": {
+        "http": {
+          "method": "POST",
+          "path": "/orders"
+        }
+      }
+    },
+    "update_order_status": {
+      "version": "2.0",
+      "routeKey": "PATCH /orders/{order_id}/status",
+      "rawPath": "/orders/O99001/status",
+      "pathParameters": {
+        "order_id": "O99001"
+      },
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": "{\"order_status\": \"PROCESSING\"}",
+      "isBase64Encoded": false,
+      "requestContext": {
+        "http": {
+          "method": "PATCH",
+          "path": "/orders/O99001/status"
+        }
+      }
+    }
+  }
+}
+
