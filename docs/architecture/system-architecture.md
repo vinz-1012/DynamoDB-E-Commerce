@@ -32,6 +32,8 @@ Thay vì sử dụng cơ sở dữ liệu quan hệ (RDBMS) truyền thống v�
 | 4 | **Amazon CloudWatch** | Thu thập logs thực thi (`CloudWatch Logs`) từ Lambda và API Gateway, theo dõi các chỉ số (metrics) như số lần gọi, lỗi, thời gian phản hồi. | Kiểm tra quyền ghi log mặc định gắn với `LabRole`. |
 | 5 | **Amazon S3** *(tùy chọn)* | Lưu trữ tệp dữ liệu mẫu (dataset ≥ 10.000 items dạng JSON/CSV) hoặc script/artifact phục vụ nạp dữ liệu hàng loạt ở giai đoạn sau. | Đánh giá nhu cầu sử dụng; kiểm tra quyền tạo bucket có gắn tag. |
 
+> **Giải trình triển khai thực tế (Tuần 2 – Tuần 3):** Ở Tuần 1, nhóm dự kiến S3 là tùy chọn chứa bộ dữ liệu mẫu. Tuy nhiên khi triển khai Tuần 2, script `scripts/generate_data.py` và `scripts/seed_data.py` sinh trực tiếp **10.952 items** trong bộ nhớ và dùng `boto3` `table.batch_writer()` nạp thẳng lên DynamoDB chỉ trong ~2 phút. Việc nạp trực tiếp giúp bỏ qua bước trung gian đẩy file lên S3 rồi đọc xuống lại, tránh phát sinh thêm chi phí PUT/GET S3 và đơn giản hóa luồng chạy; còn S3 Bucket `ecommerce-seed-data-24110302` vẫn được giữ sẵn làm nơi lưu bản sao dự phòng/export khi cần ở Tuần 3–4.
+
 ---
 
 ## 4. Luồng dữ liệu giữa Client, API Gateway, Lambda và DynamoDB

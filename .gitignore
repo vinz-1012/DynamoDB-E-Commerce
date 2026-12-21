@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# Virtual environments & secrets
+.venv/
+venv/
+.env
+.env.*
+
+# Generated seed data & build artifacts
+data/
+.aws-sam/
+*.zip
+*.log
