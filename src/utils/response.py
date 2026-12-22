@@ -1,16 +1,13 @@
 """API Gateway HTTP response builders and DynamoDB error mapping."""
 
 import json
-import logging
 from typing import Any
 
 from botocore.exceptions import ClientError
 
 from utils.constants import ApiError
 from utils.decimal_encoder import DecimalEncoder
-
-logger = logging.getLogger(__name__)
-logger.setLevel(logging.INFO)
+from utils.logger import emit_json_log
 
 DEFAULT_HEADERS: dict[str, str] = {
     "Content-Type": "application/json; charset=utf-8",
@@ -63,8 +60,12 @@ def error_response(
     return build_response(status_code, payload)
 
 
-def handle_exception(exc: Exception) -> dict[str, Any]:
-    """Map application and AWS ClientError exceptions to HTTP responses."""
+def handle_exception(
+    exc: Exception,
+    service: str = "ecommerce-api",
+    request_id: str | None = None,
+) -> dict[str, Any]:
+    """Map application and AWS ClientError exceptions to safe HTTP responses."""
     if isinstance(exc, ApiError):
         return error_response(exc.status_code, exc.message, exc.details)
 
@@ -72,16 +73,21 @@ def handle_exception(exc: Exception) -> dict[str, Any]:
         err = exc.response.get("Error", {})
         code = err.get("Code", "UnknownClientError")
         msg = err.get("Message", "AWS service error")
-        logger.error("DynamoDB ClientError: code=%s message=%s", code, msg)
+        emit_json_log(
+            level="ERROR",
+            service=service,
+            message="dynamodb_client_error",
+            request_id=request_id,
+            error_code=code,
+            error_detail=msg,
+        )
 
         if code == "ConditionalCheckFailedException":
             return error_response(409, "Resource conflict or condition check failed.")
         if code == "TransactionCanceledException":
-            reasons = exc.response.get("CancellationReasons")
             return error_response(
                 409,
-                "Order transaction could not be completed (resource missing or insufficient stock).",
-                details=reasons,
+                "Order transaction could not be completed (resource missing, duplicate order, or insufficient stock).",
             )
         if code == "ValidationException":
             return error_response(400, "Invalid DynamoDB request parameters.")
@@ -89,6 +95,12 @@ def handle_exception(exc: Exception) -> dict[str, Any]:
             return error_response(503, "Service temporarily throttled. Please retry.")
         return error_response(500, "Internal database error.")
 
-    logger.exception("Unhandled exception in Lambda handler")
+    emit_json_log(
+        level="ERROR",
+        service=service,
+        message="unhandled_exception",
+        request_id=request_id,
+        error_type=type(exc).__name__,
+    )
     return error_response(500, "Internal server error.")
 

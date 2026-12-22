@@ -2,6 +2,7 @@
 
 import os
 import sys
+import time
 from typing import Any
 
 _SRC_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -16,8 +17,11 @@ from services.customer_service import (  # noqa: E402
     update_customer,
 )
 from utils.constants import ValidationError, table as default_table  # noqa: E402
+from utils.logger import get_request_id, log_request_outcome  # noqa: E402
 from utils.request import parse_event, parse_limit  # noqa: E402
 from utils.response import created_response, error_response, handle_exception, success_response  # noqa: E402
+
+SERVICE_NAME = "ecommerce-customer-api"
 
 
 def _extract_customer_id(path: str, path_params: dict[str, str]) -> tuple[str | None, bool]:
@@ -44,16 +48,23 @@ def lambda_handler(
     table: Any = default_table,
 ) -> dict[str, Any]:
     """Lambda entrypoint for /customers routes."""
+    start_ts = time.perf_counter()
+    request_id = get_request_id(event, context)
+    response: dict[str, Any] = {}
+    error_type: str | None = None
+    error_message: str | None = None
     try:
         req = parse_event(event)
         if req.method == "OPTIONS":
-            return success_response({})
+            response = success_response({})
+            return response
 
         customer_id, is_orders_subroute = _extract_customer_id(req.path, req.path_params)
 
         if req.method == "POST" and req.path == "/customers":
             created = create_customer(req.body, table=table)
-            return created_response(created)
+            response = created_response(created)
+            return response
 
         if req.method == "GET":
             if is_orders_subroute and customer_id:
@@ -65,11 +76,13 @@ def lambda_handler(
                     next_token=next_token,
                     table=table,
                 )
-                return success_response(result)
+                response = success_response(result)
+                return response
 
             if customer_id:
                 customer = get_customer_by_id(customer_id, table=table)
-                return success_response(customer)
+                response = success_response(customer)
+                return response
 
             if req.path == "/customers":
                 email = req.query_params.get("email")
@@ -78,13 +91,30 @@ def lambda_handler(
                         "Provide 'email' query parameter or '/customers/{customer_id}' path parameter."
                     )
                 customer = get_customer_by_email(email, table=table)
-                return success_response(customer)
+                response = success_response(customer)
+                return response
 
         if req.method in ("PUT", "PATCH") and customer_id and not is_orders_subroute:
             updated = update_customer(customer_id, req.body, table=table)
-            return success_response(updated)
+            response = success_response(updated)
+            return response
 
-        return error_response(404, f"Route not found: {req.method} {req.path}")
+        response = error_response(404, f"Route not found: {req.method} {req.path}")
+        return response
     except Exception as exc:
-        return handle_exception(exc)
+        error_type = type(exc).__name__
+        error_message = str(exc) if hasattr(exc, "status_code") else "Internal error"
+        response = handle_exception(exc, service=SERVICE_NAME, request_id=request_id)
+        return response
+    finally:
+        duration_ms = (time.perf_counter() - start_ts) * 1000
+        log_request_outcome(
+            service=SERVICE_NAME,
+            event=event,
+            context=context,
+            status_code=int(response.get("statusCode", 500)),
+            duration_ms=duration_ms,
+            error_type=error_type,
+            error_message=error_message,
+        )
 

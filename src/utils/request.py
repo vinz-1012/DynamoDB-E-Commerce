@@ -2,11 +2,20 @@
 
 import base64
 import json
+import re
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from utils.constants import ValidationError, clean_item
 from utils.decimal_encoder import DecimalEncoder
+
+ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{2,32}$")
+EMAIL_PATTERN = re.compile(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$")
+PHONE_PATTERN = re.compile(r"^\+?[0-9]{9,15}$")
+ISO_DATE_PATTERN = re.compile(
+    r"^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?)?$"
+)
 
 
 @dataclass(frozen=True)
@@ -142,6 +151,55 @@ def require_non_empty_str(data: dict[str, Any], *keys: str, field_label: str) ->
     if not isinstance(val, str) or not val.strip():
         raise ValidationError(f"'{field_label}' is required and must be a non-empty string.")
     return val.strip()
+
+
+def validate_id(value: Any, field_name: str = "id") -> str:
+    """Validate entity ID format (2-32 alphanumeric, '_' or '-' chars; blocks '#')."""
+    if not isinstance(value, str) or not value.strip():
+        raise ValidationError(f"'{field_name}' is required and must be a non-empty string.")
+    cleaned = value.strip()
+    if not ID_PATTERN.match(cleaned):
+        raise ValidationError(
+            f"'{field_name}' must be 2-32 characters of letters, digits, '_' or '-'."
+        )
+    return cleaned
+
+
+def validate_email(value: Any) -> str:
+    """Validate and normalize email address using a strict regex."""
+    if not isinstance(value, str) or not value.strip():
+        raise ValidationError("'email' is required and must be a valid email address.")
+    normalized = value.strip().lower()
+    if len(normalized) > 254 or ".." in normalized or not EMAIL_PATTERN.match(normalized):
+        raise ValidationError("'email' must be a valid email address.")
+    return normalized
+
+
+def validate_phone(value: Any) -> str:
+    """Validate phone number (9-15 digits with optional leading '+')."""
+    if not isinstance(value, str) or not value.strip():
+        raise ValidationError("'phone' is required and must be a non-empty string.")
+    compact = re.sub(r"[\s-]+", "", value.strip())
+    if not PHONE_PATTERN.match(compact):
+        raise ValidationError("'phone' must contain 9-15 digits (optional leading '+').")
+    return compact
+
+
+def validate_iso_date(value: Any, field_name: str) -> str:
+    """Validate ISO-8601 date or UTC timestamp string for range queries."""
+    if not isinstance(value, str) or not value.strip():
+        raise ValidationError(f"'{field_name}' must be a non-empty ISO-8601 date or timestamp.")
+    cleaned = value.strip()
+    if not ISO_DATE_PATTERN.match(cleaned):
+        raise ValidationError(
+            f"'{field_name}' must be formatted as YYYY-MM-DD or YYYY-MM-DDTHH:MM:SSZ."
+        )
+    iso_candidate = cleaned[:-1] + "+00:00" if cleaned.endswith("Z") else cleaned
+    try:
+        datetime.fromisoformat(iso_candidate)
+    except ValueError as exc:
+        raise ValidationError(f"'{field_name}' is not a valid calendar date/time.") from exc
+    return cleaned
 
 
 def run_paginated_query(

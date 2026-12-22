@@ -18,29 +18,27 @@ from utils.constants import (
     table as default_table,
     utc_now_iso,
 )
-from utils.request import pick_field, require_non_empty_str
-
-
-def _validate_email(email: str) -> str:
-    normalized = email.strip().lower()
-    if "@" not in normalized or "." not in normalized.split("@", 1)[-1]:
-        raise ValidationError("'email' must be a valid email address.")
-    return normalized
+from utils.request import (
+    pick_field,
+    require_non_empty_str,
+    validate_email,
+    validate_id,
+    validate_phone,
+)
 
 
 def create_customer(payload: dict[str, Any], table: Any = default_table) -> dict[str, Any]:
     """Create a new Customer item after checking email uniqueness on GSI1 (AP-08)."""
     full_name = require_non_empty_str(payload, "full_name", "FullName", field_label="full_name")
     raw_email = require_non_empty_str(payload, "email", "Email", field_label="email")
-    email = _validate_email(raw_email)
-    phone = require_non_empty_str(payload, "phone", "Phone", field_label="phone")
+    email = validate_email(raw_email)
+    raw_phone = require_non_empty_str(payload, "phone", "Phone", field_label="phone")
+    phone = validate_phone(raw_phone)
     address = require_non_empty_str(payload, "address", "Address", field_label="address")
 
     raw_cid = pick_field(payload, "customer_id", "CustomerID")
     if raw_cid is not None:
-        if not isinstance(raw_cid, str) or not raw_cid.strip():
-            raise ValidationError("'customer_id' must be a non-empty string.")
-        customer_id = raw_cid.strip()
+        customer_id = validate_id(raw_cid, "customer_id")
     else:
         customer_id = f"C{uuid.uuid4().hex[:8].upper()}"
 
@@ -79,9 +77,7 @@ def create_customer(payload: dict[str, Any], table: Any = default_table) -> dict
 
 def get_customer_by_id(customer_id: str, table: Any = default_table) -> dict[str, Any]:
     """AP-01: Get Customer profile by CustomerID using GetItem."""
-    if not customer_id or not customer_id.strip():
-        raise ValidationError("'customer_id' is required.")
-    cid = customer_id.strip()
+    cid = validate_id(customer_id, "customer_id")
 
     response = table.get_item(
         Key={"PK": customer_pk(cid), "SK": SK_PROFILE},
@@ -94,9 +90,7 @@ def get_customer_by_id(customer_id: str, table: Any = default_table) -> dict[str
 
 def get_customer_by_email(email: str, table: Any = default_table) -> dict[str, Any]:
     """AP-08: Find Customer by Email via GSI1 Query."""
-    if not email or not email.strip():
-        raise ValidationError("'email' query parameter is required.")
-    normalized = _validate_email(email)
+    normalized = validate_email(email)
 
     response = table.query(
         IndexName=GSI1_NAME,
@@ -134,9 +128,7 @@ def update_customer(
     table: Any = default_table,
 ) -> dict[str, Any]:
     """Update Customer profile fields using UpdateItem."""
-    if not customer_id or not customer_id.strip():
-        raise ValidationError("'customer_id' is required.")
-    cid = customer_id.strip()
+    cid = validate_id(customer_id, "customer_id")
 
     current = get_customer_by_id(cid, table=table)
 
@@ -152,10 +144,8 @@ def update_customer(
 
     phone = pick_field(payload, "phone", "Phone")
     if phone is not None:
-        if not isinstance(phone, str) or not phone.strip():
-            raise ValidationError("'phone' must be a non-empty string.")
         set_parts.append("Phone = :phone")
-        expr_values[":phone"] = phone.strip()
+        expr_values[":phone"] = validate_phone(phone)
 
     address = pick_field(payload, "address", "Address")
     if address is not None:
@@ -166,9 +156,7 @@ def update_customer(
 
     raw_email = pick_field(payload, "email", "Email")
     if raw_email is not None:
-        if not isinstance(raw_email, str) or not raw_email.strip():
-            raise ValidationError("'email' must be a non-empty string.")
-        new_email = _validate_email(raw_email)
+        new_email = validate_email(raw_email)
         if new_email != current["Email"]:
             existing_email = table.query(
                 IndexName=GSI1_NAME,

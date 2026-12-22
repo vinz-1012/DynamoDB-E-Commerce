@@ -33,7 +33,13 @@ from utils.constants import (
     utc_now_iso,
 )
 from utils.decimal_encoder import to_decimal
-from utils.request import pick_field, require_non_empty_str, run_paginated_query
+from utils.request import (
+    pick_field,
+    require_non_empty_str,
+    run_paginated_query,
+    validate_id,
+    validate_iso_date,
+)
 
 MAX_ORDER_LINE_ITEMS = 40
 
@@ -60,7 +66,9 @@ def _normalize_order_items(raw_items: Any) -> list[tuple[str, int]]:
     for idx, entry in enumerate(raw_items):
         if not isinstance(entry, dict):
             raise ValidationError(f"'items[{idx}]' must be an object.")
-        pid = require_non_empty_str(entry, "product_id", "ProductID", field_label=f"items[{idx}].product_id")
+        pid = validate_id(
+            pick_field(entry, "product_id", "ProductID"), f"items[{idx}].product_id"
+        )
         raw_qty = pick_field(entry, "quantity", "Quantity")
         if isinstance(raw_qty, bool) or raw_qty is None:
             raise ValidationError(f"'items[{idx}].quantity' must be a positive integer.")
@@ -84,14 +92,14 @@ def create_order(
     table_name: str = TABLE_NAME,
 ) -> dict[str, Any]:
     """Create an Order + OrderItems atomically using DynamoDB TransactWriteItems."""
-    customer_id = require_non_empty_str(payload, "customer_id", "CustomerID", field_label="customer_id")
+    customer_id = validate_id(
+        pick_field(payload, "customer_id", "CustomerID"), "customer_id"
+    )
     line_items = _normalize_order_items(pick_field(payload, "items", "Items"))
 
     raw_oid = pick_field(payload, "order_id", "OrderID")
     if raw_oid is not None:
-        if not isinstance(raw_oid, str) or not raw_oid.strip():
-            raise ValidationError("'order_id' must be a non-empty string.")
-        order_id = raw_oid.strip()
+        order_id = validate_id(raw_oid, "order_id")
     else:
         order_id = f"O{uuid.uuid4().hex[:10].upper()}"
 
@@ -211,9 +219,7 @@ def create_order(
 
 def get_order_detail(order_id: str, table: Any = default_table) -> dict[str, Any]:
     """AP-03 + AP-04: Retrieve Order METADATA and all OrderItems in a single Base Table Query."""
-    if not order_id or not order_id.strip():
-        raise ValidationError("'order_id' is required.")
-    oid = order_id.strip()
+    oid = validate_id(order_id, "order_id")
 
     items: list[dict[str, Any]] = []
     last_key: dict[str, Any] | None = None
@@ -247,9 +253,7 @@ def get_order_detail(order_id: str, table: Any = default_table) -> dict[str, Any
 
 def get_order_items(order_id: str, table: Any = default_table) -> dict[str, Any]:
     """AP-04: Retrieve only OrderItems for an OrderID via Base Table Query."""
-    if not order_id or not order_id.strip():
-        raise ValidationError("'order_id' is required.")
-    oid = order_id.strip()
+    oid = validate_id(order_id, "order_id")
 
     response = table.query(
         KeyConditionExpression=(
@@ -277,9 +281,7 @@ def get_orders_by_customer(
     table: Any = default_table,
 ) -> dict[str, Any]:
     """AP-02: Query Orders by CustomerID via GSI1."""
-    if not customer_id or not customer_id.strip():
-        raise ValidationError("'customer_id' is required.")
-    cid = customer_id.strip()
+    cid = validate_id(customer_id, "customer_id")
 
     items, token = run_paginated_query(
         table=table,
@@ -334,10 +336,8 @@ def get_orders_by_status_and_date(
 ) -> dict[str, Any]:
     """AP-10: Query Orders by OrderStatus and CreatedAt range via GSI2 BETWEEN."""
     status = _validate_status(order_status)
-    start = start_date.strip()
-    end = end_date.strip()
-    if not start or not end:
-        raise ValidationError("'start_date' and 'end_date' must be non-empty ISO timestamps or dates.")
+    start = validate_iso_date(start_date, "start_date")
+    end = validate_iso_date(end_date, "end_date")
     if start > end:
         raise ValidationError("'start_date' must be less than or equal to 'end_date'.")
 
@@ -367,9 +367,7 @@ def update_order_status(
     table: Any = default_table,
 ) -> dict[str, Any]:
     """Update OrderStatus and keep GSI2PK synchronized using UpdateItem."""
-    if not order_id or not order_id.strip():
-        raise ValidationError("'order_id' is required.")
-    oid = order_id.strip()
+    oid = validate_id(order_id, "order_id")
 
     raw_status = require_non_empty_str(payload, "order_status", "OrderStatus", field_label="order_status")
     new_status = _validate_status(raw_status)

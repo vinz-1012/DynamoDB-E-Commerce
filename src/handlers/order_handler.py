@@ -2,6 +2,7 @@
 
 import os
 import sys
+import time
 from typing import Any
 
 _SRC_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -23,8 +24,11 @@ from utils.constants import (  # noqa: E402
     dynamodb_client as default_client,
     table as default_table,
 )
+from utils.logger import get_request_id, log_request_outcome  # noqa: E402
 from utils.request import parse_event, parse_limit  # noqa: E402
 from utils.response import created_response, error_response, handle_exception, success_response  # noqa: E402
+
+SERVICE_NAME = "ecommerce-order-api"
 
 
 def _extract_order_route(path: str, path_params: dict[str, str]) -> tuple[str | None, str | None]:
@@ -53,10 +57,16 @@ def lambda_handler(
     table_name: str = TABLE_NAME,
 ) -> dict[str, Any]:
     """Lambda entrypoint for /orders routes."""
+    start_ts = time.perf_counter()
+    request_id = get_request_id(event, context)
+    response: dict[str, Any] = {}
+    error_type: str | None = None
+    error_message: str | None = None
     try:
         req = parse_event(event)
         if req.method == "OPTIONS":
-            return success_response({})
+            response = success_response({})
+            return response
 
         order_id, subresource = _extract_order_route(req.path, req.path_params)
 
@@ -67,16 +77,19 @@ def lambda_handler(
                 client=client,
                 table_name=table_name,
             )
-            return created_response(created)
+            response = created_response(created)
+            return response
 
         if req.method == "GET":
             if order_id and subresource == "items":
                 result = get_order_items(order_id, table=table)
-                return success_response(result)
+                response = success_response(result)
+                return response
 
             if order_id and subresource is None:
                 result = get_order_detail(order_id, table=table)
-                return success_response(result)
+                response = success_response(result)
+                return response
 
             if req.path == "/orders":
                 limit = parse_limit(req.query_params)
@@ -107,7 +120,8 @@ def lambda_handler(
                             next_token=next_token,
                             table=table,
                         )
-                    return success_response(result)
+                    response = success_response(result)
+                    return response
 
                 if customer_id:
                     result = get_orders_by_customer(
@@ -116,7 +130,8 @@ def lambda_handler(
                         next_token=next_token,
                         table=table,
                     )
-                    return success_response(result)
+                    response = success_response(result)
+                    return response
 
                 raise ValidationError(
                     "Provide 'status' (with optional 'start_date'/'end_date') or 'customer_id' query parameter."
@@ -124,9 +139,25 @@ def lambda_handler(
 
         if req.method in ("PUT", "PATCH") and order_id and subresource in (None, "status"):
             updated = update_order_status(order_id, req.body, table=table)
-            return success_response(updated)
+            response = success_response(updated)
+            return response
 
-        return error_response(404, f"Route not found: {req.method} {req.path}")
+        response = error_response(404, f"Route not found: {req.method} {req.path}")
+        return response
     except Exception as exc:
-        return handle_exception(exc)
+        error_type = type(exc).__name__
+        error_message = str(exc) if hasattr(exc, "status_code") else "Internal error"
+        response = handle_exception(exc, service=SERVICE_NAME, request_id=request_id)
+        return response
+    finally:
+        duration_ms = (time.perf_counter() - start_ts) * 1000
+        log_request_outcome(
+            service=SERVICE_NAME,
+            event=event,
+            context=context,
+            status_code=int(response.get("statusCode", 500)),
+            duration_ms=duration_ms,
+            error_type=error_type,
+            error_message=error_message,
+        )
 

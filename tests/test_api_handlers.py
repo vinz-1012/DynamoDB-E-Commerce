@@ -678,6 +678,161 @@ class EcommerceLambdaTests(unittest.TestCase):
             resp = order_handler(evt, table=self.table, client=self.client)
             self.assertIn(resp["statusCode"], (200, 201), msg=f"order {name}: {resp}")
 
+    def test_strict_validation_errors_400(self) -> None:
+        # Invalid email regex
+        for bad_email in ("not-an-email", "a..b@example.com", "user@invalid"):
+            resp = customer_handler(
+                {
+                    "requestContext": {"http": {"method": "POST"}},
+                    "rawPath": "/customers",
+                    "body": json.dumps({
+                        "full_name": "Test User",
+                        "email": bad_email,
+                        "phone": "0909123456",
+                        "address": "123 Le Loi",
+                    }),
+                },
+                table=self.table,
+            )
+            self.assertEqual(resp["statusCode"], 400, msg=f"email={bad_email}")
+
+        # Invalid phone
+        resp_phone = customer_handler(
+            {
+                "requestContext": {"http": {"method": "POST"}},
+                "rawPath": "/customers",
+                "body": json.dumps({
+                    "full_name": "Test User",
+                    "email": "valid@example.com",
+                    "phone": "123-abc",
+                    "address": "123 Le Loi",
+                }),
+            },
+            table=self.table,
+        )
+        self.assertEqual(resp_phone["statusCode"], 400)
+
+        # Invalid ID containing '#' (Single-Table delimiter injection)
+        resp_bad_id = customer_handler(
+            {
+                "requestContext": {"http": {"method": "GET"}},
+                "rawPath": "/customers/C#001",
+                "pathParameters": {"customer_id": "C#001"},
+            },
+            table=self.table,
+        )
+        self.assertEqual(resp_bad_id["statusCode"], 400)
+
+        # Invalid product price <= 0 and stock < 0
+        for bad_prod in (
+            {"category_id": "CAT01", "product_name": "Zero", "price": "0", "stock_quantity": 5},
+            {"category_id": "CAT01", "product_name": "Neg", "price": "-100", "stock_quantity": 5},
+            {"category_id": "CAT01", "product_name": "BadStock", "price": "1000", "stock_quantity": -1},
+        ):
+            resp_prod = product_handler(
+                {"requestContext": {"http": {"method": "POST"}}, "rawPath": "/products", "body": json.dumps(bad_prod)},
+                table=self.table,
+            )
+            self.assertEqual(resp_prod["statusCode"], 400)
+
+        # Invalid order quantity <= 0, invalid status, and invalid date range
+        resp_qty = order_handler(
+            {
+                "requestContext": {"http": {"method": "POST"}},
+                "rawPath": "/orders",
+                "body": json.dumps({"customer_id": "C0001", "items": [{"product_id": "P0001", "quantity": 0}]}),
+            },
+            table=self.table,
+            client=self.client,
+        )
+        self.assertEqual(resp_qty["statusCode"], 400)
+
+        resp_status = order_handler(
+            {
+                "requestContext": {"http": {"method": "GET"}},
+                "rawPath": "/orders",
+                "queryStringParameters": {"status": "INVALID_STATUS"},
+            },
+            table=self.table,
+            client=self.client,
+        )
+        self.assertEqual(resp_status["statusCode"], 400)
+
+        resp_bad_date = order_handler(
+            {
+                "requestContext": {"http": {"method": "GET"}},
+                "rawPath": "/orders",
+                "queryStringParameters": {
+                    "status": "COMPLETED",
+                    "start_date": "2026-13-45",
+                    "end_date": "2026-10-31",
+                },
+            },
+            table=self.table,
+            client=self.client,
+        )
+        self.assertEqual(resp_bad_date["statusCode"], 400)
+
+        # Malformed JSON body
+        resp_json = product_handler(
+            {"requestContext": {"http": {"method": "POST"}}, "rawPath": "/products", "body": "{bad json"},
+            table=self.table,
+        )
+        self.assertEqual(resp_json["statusCode"], 400)
+
+    def test_not_found_and_internal_error_no_stack_trace(self) -> None:
+        resp_404 = customer_handler(
+            {"requestContext": {"http": {"method": "GET"}}, "rawPath": "/customers/C9999", "pathParameters": {"customer_id": "C9999"}},
+            table=self.table,
+        )
+        self.assertEqual(resp_404["statusCode"], 404)
+
+        class _BrokenTable:
+            def get_item(self, **_kwargs: Any) -> None:
+                raise RuntimeError("sensitive internal traceback detail")
+
+        resp_500 = product_handler(
+            {"requestContext": {"http": {"method": "GET"}}, "rawPath": "/products/P0001", "pathParameters": {"product_id": "P0001"}},
+            table=_BrokenTable(),
+        )
+        self.assertEqual(resp_500["statusCode"], 500)
+        self.assertNotIn("sensitive internal traceback detail", resp_500["body"])
+        self.assertNotIn("Traceback", resp_500["body"])
+        self.assertEqual(json.loads(resp_500["body"])["error"]["message"], "Internal server error.")
+
+    def test_structured_json_logging(self) -> None:
+        import io
+        import logging
+
+        api_logger = logging.getLogger("ecommerce.api")
+        buf = io.StringIO()
+        handler = logging.StreamHandler(buf)
+        api_logger.addHandler(handler)
+        try:
+            ctx = types.SimpleNamespace(aws_request_id="req-test-123")
+            resp = customer_handler(
+                {
+                    "requestContext": {"http": {"method": "GET"}},
+                    "rawPath": "/customers/C0001",
+                    "pathParameters": {"customer_id": "C0001"},
+                },
+                context=ctx,
+                table=self.table,
+            )
+            self.assertEqual(resp["statusCode"], 200)
+        finally:
+            api_logger.removeHandler(handler)
+
+        log_lines = [line for line in buf.getvalue().splitlines() if line.strip()]
+        self.assertEqual(len(log_lines), 1)
+        log_record = json.loads(log_lines[0])
+        self.assertEqual(log_record["service"], "ecommerce-customer-api")
+        self.assertEqual(log_record["request_id"], "req-test-123")
+        self.assertEqual(log_record["method"], "GET")
+        self.assertEqual(log_record["status_code"], 200)
+        self.assertIn("duration_ms", log_record)
+        self.assertNotIn("customer0001@example.com", log_lines[0])
+
 
 if __name__ == "__main__":
     unittest.main()

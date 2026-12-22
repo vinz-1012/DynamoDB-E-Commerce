@@ -25,7 +25,7 @@ from utils.constants import (
     utc_now_iso,
 )
 from utils.decimal_encoder import to_decimal
-from utils.request import pick_field, require_non_empty_str, run_paginated_query
+from utils.request import pick_field, require_non_empty_str, run_paginated_query, validate_id
 
 
 def _validate_stock(value: Any) -> int:
@@ -53,7 +53,9 @@ def _validate_price(value: Any) -> Decimal:
 def create_product(payload: dict[str, Any], table: Any = default_table) -> dict[str, Any]:
     """Create a new Product item with GSI1 (Category) and GSI2 (Latest) keys."""
     product_name = require_non_empty_str(payload, "product_name", "ProductName", field_label="product_name")
-    category_id = require_non_empty_str(payload, "category_id", "CategoryID", field_label="category_id").upper()
+    category_id = validate_id(
+        pick_field(payload, "category_id", "CategoryID"), "category_id"
+    ).upper()
 
     raw_cat_name = pick_field(payload, "category_name", "CategoryName")
     if isinstance(raw_cat_name, str) and raw_cat_name.strip():
@@ -71,9 +73,7 @@ def create_product(payload: dict[str, Any], table: Any = default_table) -> dict[
 
     raw_pid = pick_field(payload, "product_id", "ProductID")
     if raw_pid is not None:
-        if not isinstance(raw_pid, str) or not raw_pid.strip():
-            raise ValidationError("'product_id' must be a non-empty string.")
-        product_id = raw_pid.strip()
+        product_id = validate_id(raw_pid, "product_id")
     else:
         product_id = f"P{uuid.uuid4().hex[:8].upper()}"
 
@@ -105,9 +105,7 @@ def create_product(payload: dict[str, Any], table: Any = default_table) -> dict[
 
 def get_product_by_id(product_id: str, table: Any = default_table) -> dict[str, Any]:
     """AP-05: Get Product detail by ProductID using GetItem."""
-    if not product_id or not product_id.strip():
-        raise ValidationError("'product_id' is required.")
-    pid = product_id.strip()
+    pid = validate_id(product_id, "product_id")
 
     response = table.get_item(
         Key={"PK": product_pk(pid), "SK": SK_METADATA},
@@ -125,9 +123,7 @@ def get_products_by_category(
     table: Any = default_table,
 ) -> dict[str, Any]:
     """AP-06: Get Products by CategoryID via GSI1 Query (newest first)."""
-    if not category_id or not category_id.strip():
-        raise ValidationError("'category_id' is required.")
-    cid = category_id.strip().upper()
+    cid = validate_id(category_id, "category_id").upper()
 
     items, token = run_paginated_query(
         table=table,
@@ -172,9 +168,7 @@ def update_product(
     table: Any = default_table,
 ) -> dict[str, Any]:
     """Update Product attributes using UpdateItem."""
-    if not product_id or not product_id.strip():
-        raise ValidationError("'product_id' is required.")
-    pid = product_id.strip()
+    pid = validate_id(product_id, "product_id")
 
     current = get_product_by_id(pid, table=table)
 
@@ -208,9 +202,7 @@ def update_product(
     category_id = pick_field(payload, "category_id", "CategoryID")
     category_name = pick_field(payload, "category_name", "CategoryName")
     if category_id is not None:
-        if not isinstance(category_id, str) or not category_id.strip():
-            raise ValidationError("'category_id' must be a non-empty string.")
-        cid = category_id.strip().upper()
+        cid = validate_id(category_id, "category_id").upper()
         resolved_cat_name = (
             category_name.strip()
             if isinstance(category_name, str) and category_name.strip()
