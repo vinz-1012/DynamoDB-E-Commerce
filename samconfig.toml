@@ -1,0 +1,9 @@
+version = 0.1
+
+[default.deploy.parameters]
+stack_name = "dynamodb-ecommerce-stack"
+resolve_s3 = true
+s3_prefix = "dynamodb-ecommerce-stack"
+region = "us-east-1"
+capabilities = "CAPABILITY_IAM"
+parameter_overrides = "TableNameParam=\"EcommerceSingleTable\" OwnerTag=\"24110302\" EnvironmentTag=\"Dev\""

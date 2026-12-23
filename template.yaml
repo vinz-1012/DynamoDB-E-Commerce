@@ -1,0 +1,283 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  DynamoDB E-Commerce Single-Table Design (Serverless API + CloudWatch Monitoring).
+  Uses existing AWS Learner Lab LabRole (does not create new IAM roles).
+
+Parameters:
+  TableNameParam:
+    Type: String
+    Default: EcommerceSingleTable
+    Description: Name of the DynamoDB Single-Table
+  OwnerTag:
+    Type: String
+    Default: "24110302"
+    Description: Owner tag value (MSSV)
+  EnvironmentTag:
+    Type: String
+    Default: Dev
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 10
+    MemorySize: 256
+    CodeUri: src/
+    Role: !Sub "arn:aws:iam::${AWS::AccountId}:role/LabRole"
+    Environment:
+      Variables:
+        TABLE_NAME: !Ref TableNameParam
+    Tags:
+      Project: DynamoDB-Ecommerce
+      Owner: !Ref OwnerTag
+      Environment: !Ref EnvironmentTag
+
+Resources:
+  EcommerceSingleTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Ref TableNameParam
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+        - AttributeName: GSI1PK
+          AttributeType: S
+        - AttributeName: GSI1SK
+          AttributeType: S
+        - AttributeName: GSI2PK
+          AttributeType: S
+        - AttributeName: GSI2SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: GSI1
+          KeySchema:
+            - AttributeName: GSI1PK
+              KeyType: HASH
+            - AttributeName: GSI1SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: GSI2
+          KeySchema:
+            - AttributeName: GSI2PK
+              KeyType: HASH
+            - AttributeName: GSI2SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+      Tags:
+        - Key: Project
+          Value: DynamoDB-Ecommerce
+        - Key: Owner
+          Value: !Ref OwnerTag
+        - Key: Environment
+          Value: !Ref EnvironmentTag
+
+  EcommerceHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      Name: ecommerce-api
+      CorsConfiguration:
+        AllowOrigins:
+          - "*"
+        AllowMethods:
+          - GET
+          - POST
+          - PATCH
+          - OPTIONS
+        AllowHeaders:
+          - Content-Type
+      Tags:
+        Project: DynamoDB-Ecommerce
+        Owner: !Ref OwnerTag
+        Environment: !Ref EnvironmentTag
+
+  CustomerApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: ecommerce-customer-api
+      Handler: handlers.customer_handler.lambda_handler
+      Events:
+        CreateCustomer:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref EcommerceHttpApi
+            Path: /customers
+            Method: POST
+        FindCustomerByEmail:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref EcommerceHttpApi
+            Path: /customers
+            Method: GET
+        GetCustomer:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref EcommerceHttpApi
+            Path: /customers/{customer_id}
+            Method: GET
+        UpdateCustomer:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref EcommerceHttpApi
+            Path: /customers/{customer_id}
+            Method: PATCH
+        GetCustomerOrders:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref EcommerceHttpApi
+            Path: /customers/{customer_id}/orders
+            Method: GET
+
+  ProductApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: ecommerce-product-api
+      Handler: handlers.product_handler.lambda_handler
+      Events:
+        CreateProduct:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref EcommerceHttpApi
+            Path: /products
+            Method: POST
+        ListProducts:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref EcommerceHttpApi
+            Path: /products
+            Method: GET
+        GetProduct:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref EcommerceHttpApi
+            Path: /products/{product_id}
+            Method: GET
+        UpdateProduct:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref EcommerceHttpApi
+            Path: /products/{product_id}
+            Method: PATCH
+
+  OrderApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: ecommerce-order-api
+      Handler: handlers.order_handler.lambda_handler
+      Events:
+        CreateOrder:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref EcommerceHttpApi
+            Path: /orders
+            Method: POST
+        ListOrders:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref EcommerceHttpApi
+            Path: /orders
+            Method: GET
+        GetOrder:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref EcommerceHttpApi
+            Path: /orders/{order_id}
+            Method: GET
+        GetOrderItems:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref EcommerceHttpApi
+            Path: /orders/{order_id}/items
+            Method: GET
+        UpdateOrderStatus:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref EcommerceHttpApi
+            Path: /orders/{order_id}/status
+            Method: PATCH
+
+  CustomerLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/ecommerce-customer-api
+      RetentionInDays: 7
+
+  ProductLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/ecommerce-product-api
+      RetentionInDays: 7
+
+  OrderLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/ecommerce-order-api
+      RetentionInDays: 7
+
+  CustomerErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: ecommerce-customer-api-errors
+      AlarmDescription: Alert when ecommerce-customer-api has >= 1 error in 5 minutes
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref CustomerApiFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+
+  ProductErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: ecommerce-product-api-errors
+      AlarmDescription: Alert when ecommerce-product-api has >= 1 error in 5 minutes
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref ProductApiFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+
+  OrderErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: ecommerce-order-api-errors
+      AlarmDescription: Alert when ecommerce-order-api has >= 1 error in 5 minutes
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref OrderApiFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+
+Outputs:
+  HttpApiUrl:
+    Description: Invoke URL for the E-Commerce HTTP API
+    Value: !Sub "https://${EcommerceHttpApi}.execute-api.${AWS::Region}.amazonaws.com"
+  TableName:
+    Description: DynamoDB Single-Table Name
+    Value: !Ref EcommerceSingleTable
