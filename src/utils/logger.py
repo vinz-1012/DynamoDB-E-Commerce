@@ -102,3 +102,4 @@ def log_request_outcome(
         error_type=error_type,
         error_message=error_message,
     )
+
