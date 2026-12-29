@@ -44,18 +44,18 @@ Tài liệu này quy định các tiêu chuẩn lập trình Python, sử dụng
 
 ---
 
-## 4. Cách tổ chức Source Code (Dự kiến cho các tuần tiếp theo)
-
-*(Lưu ý: Trong Week 01 chưa triển khai code API hoàn chỉnh; cấu trúc dưới đây dùng để thống nhất định hướng cho Week 02–04.)*
+## 4. Cách tổ chức Source Code thực tế của dự án
 
 ```text
-├── docs/                  # Toàn bộ tài liệu kiến trúc, quy chuẩn, kế hoạch, worklog
-├── src/                   # Mã nguồn Lambda handlers & business logic (triển khai từ Week 02)
-│   ├── handlers/          # Các Lambda entrypoints (customer, order, product)
+├── docs/                  # Toàn bộ tài liệu kiến trúc, quy chuẩn, kế hoạch, worklog (Tuần 1–4)
+├── src/                   # Mã nguồn Lambda handlers & business logic
+│   ├── handlers/          # Các Lambda entrypoints (customer_handler, order_handler, product_handler)
 │   ├── services/          # Logic nghiệp vụ & ánh xạ Single-Table
-│   └── utils/             # Helpers (response builder, Decimal encoder, logger)
-├── scripts/               # Scripts hỗ trợ (tạo bảng, seed 10.000 items, benchmark chi phí)
-└── tests/                 # Unit tests & integration tests
+│   └── utils/             # Helpers (constants, decimal_encoder, logger, request, response)
+├── scripts/               # Scripts hỗ trợ (tạo bảng, seed 10.952 items, test E2E, benchmark, chi phí, cleanup)
+├── tests/                 # Unit tests (test_api_handlers.py) & payload mẫu (lambda_test_events.json)
+├── template.yaml          # AWS SAM template chuẩn hóa hạ tầng Serverless
+└── samconfig.toml         # Cấu hình deploy SAM mặc định
 ```
 
 ---

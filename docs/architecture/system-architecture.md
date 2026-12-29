@@ -1,6 +1,6 @@
 # KIẾN TRÚC HỆ THỐNG (SYSTEM ARCHITECTURE)
 
-> **Trạng thái tài liệu:** Thiết kế dự kiến — Tuần 1 (Week 01). Chưa triển khai mã nguồn API hay hạ tầng chính thức.
+> **Trạng thái tài liệu:** Đã hoàn thiện thiết kế và triển khai kiểm chứng thực tế trên AWS Learner Lab (`us-east-1`).
 
 ---
 
@@ -24,13 +24,13 @@ Thay vì sử dụng cơ sở dữ liệu quan hệ (RDBMS) truyền thống v�
 
 ## 3. Các thành phần AWS và vai trò từng dịch vụ
 
-| STT | Dịch vụ AWS | Vai trò trong hệ thống | Ghi chú phạm vi Week 01 |
+| STT | Dịch vụ AWS | Vai trò trong hệ thống | Trạng thái triển khai thực tế |
 | :---: | :--- | :--- | :--- |
-| 1 | **Amazon API Gateway** (REST / HTTP API) | Điểm tiếp nhận request HTTP/HTTPS từ Client, định tuyến (routing) yêu cầu tới đúng AWS Lambda function và trả về HTTP response chuẩn JSON. | Nghiên cứu cơ chế tích hợp Lambda Proxy; chưa triển khai endpoint thực tế. |
-| 2 | **AWS Lambda** (Python + `boto3`) | Lớp xử lý logic nghiệp vụ (Business Logic): xác thực dữ liệu đầu vào, ánh xạ truy vấn vào cấu trúc Single-Table và gọi DynamoDB API thông qua thư viện `boto3`. | Nghiên cứu handler, lifecycle và `boto3`; chưa code API hoàn chỉnh. |
-| 3 | **Amazon DynamoDB** | Cơ sở dữ liệu NoSQL lưu trữ toàn bộ thực thể (`Customer`, `Order`, `OrderItem`, `Product`) trong một bảng duy nhất kèm các `GSI` phục vụ truy vấn phụ. | Thiết kế schema PK/SK, GSI và kiểm tra quyền tạo bảng trên Learner Lab. |
-| 4 | **Amazon CloudWatch** | Thu thập logs thực thi (`CloudWatch Logs`) từ Lambda và API Gateway, theo dõi các chỉ số (metrics) như số lần gọi, lỗi, thời gian phản hồi. | Kiểm tra quyền ghi log mặc định gắn với `LabRole`. |
-| 5 | **Amazon S3** *(tùy chọn)* | Lưu trữ tệp dữ liệu mẫu (dataset ≥ 10.000 items dạng JSON/CSV) hoặc script/artifact phục vụ nạp dữ liệu hàng loạt ở giai đoạn sau. | Đánh giá nhu cầu sử dụng; kiểm tra quyền tạo bucket có gắn tag. |
+| 1 | **Amazon API Gateway** (HTTP API) | Điểm tiếp nhận request HTTP/HTTPS từ Client, định tuyến (routing) yêu cầu tới đúng AWS Lambda function và trả về HTTP response chuẩn JSON. | Đã triển khai `ecommerce-api` (`qny9v9r1vj`, 14 routes). |
+| 2 | **AWS Lambda** (Python 3.12 + `boto3`) | Lớp xử lý logic nghiệp vụ (Business Logic): xác thực dữ liệu đầu vào, ánh xạ truy vấn vào cấu trúc Single-Table và gọi DynamoDB API thông qua thư viện `boto3`. | Đã triển khai 3 hàm (`customer`, `product`, `order`) dùng `LabRole`. |
+| 3 | **Amazon DynamoDB** | Cơ sở dữ liệu NoSQL lưu trữ toàn bộ thực thể (`Customer`, `Order`, `OrderItem`, `Product`) trong một bảng duy nhất kèm các `GSI` phục vụ truy vấn phụ. | Đã tạo bảng `EcommerceSingleTable` + `GSI1`, `GSI2` và nạp 10.952 items. |
+| 4 | **Amazon CloudWatch** | Thu thập logs thực thi (`CloudWatch Logs`) từ Lambda và API Gateway, theo dõi các chỉ số (metrics) như số lần gọi, lỗi, thời gian phản hồi. | Đã bật JSON logging, Retention 7 ngày, Dashboard & 6 Alarms. |
+| 5 | **Amazon S3** *(tùy chọn)* | Lưu trữ tệp dữ liệu mẫu (dataset ≥ 10.000 items dạng JSON/CSV) hoặc bản sao lưu dự phòng. | Đã tạo bucket `ecommerce-seed-data-24110302` gắn đủ Tag. |
 
 > **Giải trình triển khai thực tế (Tuần 2 – Tuần 3):** Ở Tuần 1, nhóm dự kiến S3 là tùy chọn chứa bộ dữ liệu mẫu. Tuy nhiên khi triển khai Tuần 2, script `scripts/generate_data.py` và `scripts/seed_data.py` sinh trực tiếp **10.952 items** trong bộ nhớ và dùng `boto3` `table.batch_writer()` nạp thẳng lên DynamoDB chỉ trong ~2 phút. Việc nạp trực tiếp giúp bỏ qua bước trung gian đẩy file lên S3 rồi đọc xuống lại, tránh phát sinh thêm chi phí PUT/GET S3 và đơn giản hóa luồng chạy; còn S3 Bucket `ecommerce-seed-data-24110302` vẫn được giữ sẵn làm nơi lưu bản sao dự phòng/export khi cần ở Tuần 3–4.
 
@@ -83,4 +83,5 @@ flowchart LR
 - Thiết kế cơ sở dữ liệu chi tiết: [database-architecture.md](database-architecture.md)
 - Bảng ánh xạ truy vấn nghiệp vụ: [access-patterns.md](access-patterns.md)
 - Sơ đồ kiến trúc AWS & phân tích VPC: [aws-architecture-diagram.md](aws-architecture-diagram.md)
-- Kế hoạch thực hiện Tuần 1: [overview.md](../plans/week-01/overview.md)
+- Phân tích & so sánh chi phí DynamoDB: [cost-analysis.md](cost-analysis.md)
+- Kế hoạch thực hiện Tuần 1–4: [week-01](../plans/week-01/overview.md) | [week-04](../plans/week-04/overview.md)

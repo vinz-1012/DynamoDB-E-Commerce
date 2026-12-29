@@ -1,6 +1,6 @@
 # TÀI LIỆU TRUY VẤN NGHIỆP VỤ (ACCESS PATTERNS)
 
-> **Trạng thái tài liệu:** Bản thiết kế ban đầu — Tuần 1 (Week 01). Dùng để đối chiếu và kiểm chứng tính đúng đắn của mô hình Single-Table trong [database-architecture.md](database-architecture.md).
+> **Trạng thái tài liệu:** Đã chốt và kiểm chứng thực tế **10/10 Access Patterns (`PASS`)** trên AWS DynamoDB (`EcommerceSingleTable`).
 
 ---
 

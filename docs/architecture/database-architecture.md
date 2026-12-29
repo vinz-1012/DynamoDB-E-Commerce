@@ -1,6 +1,6 @@
 # KIẾN TRÚC CƠ SỞ DỮ LIỆU (DATABASE ARCHITECTURE)
 
-> **Trạng thái tài liệu:** Thiết kế dự kiến mức ban đầu — Tuần 1 (Week 01). Tài liệu dùng làm cơ sở thảo luận và kiểm chứng trước khi tạo bảng chính thức trên AWS.
+> **Trạng thái tài liệu:** Đã hoàn thiện và triển khai bảng `EcommerceSingleTable` (10.952 items) trên AWS DynamoDB (`us-east-1`).
 
 ---
 
@@ -81,7 +81,7 @@ Vì Base Table chỉ truy vấn trực tiếp được theo `CustomerID`, `Order
 
 ### 5.1. `GSI1` — Truy vấn theo Customer-Orders, Category-Products và Email
 - **Key Schema:** `GSI1PK` (String - Partition Key), `GSI1SK` (String - Sort Key)
-- **Projection:** `ALL` (hoặc `INCLUDE` các trường cần hiển thị danh sách để tối ưu dung lượng — sẽ chốt ở Tuần 2).
+- **Projection:** `ALL` (áp dụng thực tế trên `EcommerceSingleTable` để trả về đầy đủ thuộc tính trong 1 lần `Query`).
 - **Ánh xạ thực thể:**
   - **Order** (tìm đơn hàng của 1 khách hàng): `GSI1PK = CUST#<CustomerID>`, `GSI1SK = ORD#<CreatedAt>#<OrderID>`
   - **Product** (tìm sản phẩm theo danh mục): `GSI1PK = CAT#<CategoryID>`, `GSI1SK = PROD#<CreatedAt>#<ProductID>`
@@ -92,12 +92,10 @@ Vì Base Table chỉ truy vấn trực tiếp được theo `CustomerID`, `Order
 - **Projection:** `ALL`
 - **Ánh xạ thực thể:**
   - **Order** (lấy đơn hàng theo trạng thái & thời gian): `GSI2PK = STATUS#<OrderStatus>`, `GSI2SK = ORD#<CreatedAt>#<OrderID>`
-  - **Product** (lấy sản phẩm mới nhất): `GSI2PK = ENTITY#PRODUCT` *(hoặc `PROD#SHARD#<0..N>` nếu cần chống Hot Partition)*, `GSI2SK = <CreatedAt>#<ProductID>`
+  - **Product** (lấy sản phẩm mới nhất): `GSI2PK = ENTITY#PRODUCT`, `GSI2SK = <CreatedAt>#<ProductID>` *(đã chốt sử dụng cho quy mô 10.952 items, truy vấn `ScanIndexForward=False`, `Limit=20` không cần chia shard)*.
 
-### 5.3. `GSI3` *(Đề xuất xem xét bổ sung cho AP-10)*
-- Phục vụ truy vấn **Order theo khoảng thời gian toàn hệ thống** (không lọc theo `CustomerID` hay `OrderStatus`).
-- **Key Schema dự kiến:** `GSI3PK = ORDER_MONTH#<YYYY-MM>` (kỹ thuật Time-Bucketing để tránh Hot Partition), `GSI3SK = <CreatedAt>#<OrderID>`.
-- *Cần thống nhất ở cuối Tuần 1 / đầu Tuần 2 xem AP-10 lọc theo toàn hệ thống hay theo Status/Customer.*
+### 5.3. Phương án `GSI3` *(Đã cân nhắc và không sử dụng)*
+- Ở Tuần 1 nhóm có cân nhắc bổ sung `GSI3` (`GSI3PK = ORDER_MONTH#<YYYY-MM>`) nếu cần lọc đơn hàng theo khoảng thời gian không kèm trạng thái. Từ Tuần 2, nhóm chốt chuẩn hóa `AP-10` lọc theo cặp **`OrderStatus` + khoảng thời gian (`BETWEEN`)** trực tiếp trên **`GSI2`**, nên không cần tạo `GSI3` (giúp tiết kiệm chi phí ghi/lưu trữ trên Learner Lab).
 
 ---
 

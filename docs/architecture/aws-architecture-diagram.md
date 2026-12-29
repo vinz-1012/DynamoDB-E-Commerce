@@ -1,6 +1,6 @@
 # SƠ ĐỒ KIẾN TRÚC AWS (AWS ARCHITECTURE DIAGRAM)
 
-> **Trạng thái tài liệu:** Thiết kế dự kiến — Tuần 1 (Week 01).
+> **Trạng thái tài liệu:** Đã hoàn thiện và triển khai thực tế trên AWS Learner Lab (`us-east-1`).
 
 ---
 
