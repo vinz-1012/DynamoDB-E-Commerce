@@ -4,6 +4,7 @@
 * **Môn học:** Cloud Computing đợt 2 – HK1 2026-2027
 * **Giảng viên hướng dẫn:** Huỳnh Xuân Phụng
 * **Trạng thái hiện tại:** **Week 04** — *Overall Testing, Cost Optimization, Resource Cleanup, Final Report & Demo Video*
+* **Video Demo (≤ 10 phút):** [Google Drive Demo Video Folder](https://drive.google.com/drive/folders/1Wiq-8dQlDbInInEHUh3BHezA4mENU_OJ?usp=sharing)
 
 ---
 

@@ -35,4 +35,4 @@
 ## 3. Kết luận tối ưu chi phí cho dự án
 
 1. **Trong phạm vi đồ án trên AWS Learner Lab:** Chế độ **On-Demand (`PAY_PER_REQUEST`)** là lựa chọn tối ưu nhất vì lưu lượng chỉ phát sinh lúc kiểm thử và quay demo; khi bấm `End Lab` giữa các buổi thì chi phí đọc/ghi bằng **$0**.
-2. **Chi phí thực tế cuối đợt trên AWS Learner Lab:** *(Nhóm cập nhật số liệu `$Used / $50` từ giao diện Learner Lab sau khi hoàn tất Tuần 4).*
+2. **Chi phí thực tế cuối đợt trên AWS Learner Lab:** Tài khoản chính `0582-6413-3670` ghi nhận **`Used $0.6 of $50`** (chỉ tiêu tốn **\$0.60** trong suốt quá trình triển khai và kiểm thử, xem minh chứng tại [05-learner-lab-cost-used.jpg](../worklogs/week-04/Picture/05-learner-lab-cost-used.jpg)).
